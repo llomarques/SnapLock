@@ -6,6 +6,7 @@ class CustomButton extends StatelessWidget {
   final String text;
   final VoidCallback onPressed;
   final bool isLoading;
+  final bool isEnabled;
   final IconData? icon;
   final Color? color;
   final bool isOutlined;
@@ -15,6 +16,7 @@ class CustomButton extends StatelessWidget {
     required this.text,
     required this.onPressed,
     this.isLoading = false,
+    this.isEnabled = true,
     this.icon,
     this.color,
     this.isOutlined = false,
@@ -45,20 +47,24 @@ class CustomButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
-        onPressed: isLoading ? null : onPressed,
+        onPressed: isLoading || !isEnabled ? null : onPressed,
         child: isLoading
             ? const SizedBox(
                 height: 22,
                 width: 22,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                child: CircularProgressIndicator(
+                    color: Colors.white, strokeWidth: 2.5),
               )
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, color: isOutlined ? buttonColor : Colors.white, size: 20),
+                    Icon(icon,
+                        color: isOutlined ? buttonColor : Colors.white,
+                        size: 20),
                     const SizedBox(width: 8),
                   ],
                   Text(

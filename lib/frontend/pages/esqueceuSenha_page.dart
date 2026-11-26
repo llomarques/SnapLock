@@ -167,16 +167,30 @@ class _esqueceuSenhaPage extends State<esqueceuSenhaPage> {
             ],
             const SizedBox(height: 10),
             if (tokenEnviado)
-              GestureDetector(
-                onTap: carregando ? null : solicitarToken,
-                child: Text(
+              OutlinedButton.icon(
+                onPressed: carregando ? null : solicitarToken,
+                icon: const Icon(Icons.refresh, size: 20),
+                label: const Text(
                   'Reenviar token',
                   style: TextStyle(
-                    color: AppTheme.mediumBrown,
-                    fontWeight: FontWeight.bold,
-                    decoration: TextDecoration.underline,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
-                  textAlign: TextAlign.center,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.mediumBrown,
+                  minimumSize: const Size.fromHeight(50),
+                  side: BorderSide(
+                    color: AppTheme.mediumBrown,
+                    width: 1.5,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(27),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                 ),
               ),
           ],

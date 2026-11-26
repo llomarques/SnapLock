@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../controller/controller.cadastrar.dart';
@@ -28,6 +30,61 @@ class _ConfirmSignupEmailScreenState extends State<ConfirmSignupEmailScreen> {
   final _cadastroController = CadastroController();
 
   bool _isLoading = false;
+  bool _isResending = false;
+  int _resendCountdown = 30;
+  Timer? _resendTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startResendTimer();
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCountdown <= 1) {
+        timer.cancel();
+        setState(() => _resendCountdown = 0);
+      } else {
+        setState(() => _resendCountdown--);
+      }
+    });
+  }
+
+  Future<void> _resendCode() async {
+    if (_isResending || _resendCountdown > 0) return;
+
+    setState(() => _isResending = true);
+    try {
+      await _cadastroController.reenviarCodigo(widget.email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Novo código enviado para seu e-mail.'),
+          ),
+        );
+        setState(() => _resendCountdown = 30);
+        _startResendTimer();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString()),
+            backgroundColor: AppTheme.danger,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isResending = false);
+    }
+  }
+
   Future<void> _confirmEmail() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -66,6 +123,7 @@ class _ConfirmSignupEmailScreenState extends State<ConfirmSignupEmailScreen> {
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _tokenController.dispose();
     super.dispose();
   }
@@ -146,6 +204,17 @@ class _ConfirmSignupEmailScreenState extends State<ConfirmSignupEmailScreen> {
                       text: 'Confirmar e criar conta',
                       isLoading: _isLoading,
                       onPressed: _confirmEmail,
+                    ),
+                    const SizedBox(height: 12),
+                    CustomButton(
+                      text: _resendCountdown > 0
+                          ? 'Reenviar código em $_resendCountdown s'
+                          : 'Reenviar código',
+                      isLoading: _isResending,
+                      isEnabled: _resendCountdown == 0,
+                      isOutlined: true,
+                      icon: Icons.refresh,
+                      onPressed: _resendCode,
                     ),
                   ],
                 ),

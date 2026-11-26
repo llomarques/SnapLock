@@ -101,6 +101,12 @@ class CadastroController {
     });
   }
 
+  Future<void> reenviarCodigo(String email) async {
+    await _enviar('/api/usuarios/reenviar-codigo', {
+      'email': email.trim().toLowerCase(),
+    });
+  }
+
   Future<void> validarToken(
       {required String email, required String token}) async {
     await _enviar('/api/recuperacao/validar-token', {

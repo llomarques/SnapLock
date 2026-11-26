@@ -1068,6 +1068,87 @@ Future<void> main() async {
             500, {'erro': 'Não foi possível criar a conta. Tente novamente.'});
       }
     })
+    ..post('/api/usuarios/reenviar-codigo', (Request request) async {
+      final dados = await _lerJson(request);
+      if (dados == null) return _json(400, {'erro': 'JSON inválido.'});
+
+      final email = (dados['email'] ?? '').toString().trim().toLowerCase();
+      if (!_emailValido(email)) {
+        return _json(422, {'erro': 'Informe um e-mail válido.'});
+      }
+
+      try {
+        final usuarioExistente = await connection.execute(
+          'SELECT id_usuario FROM usuario WHERE email = :email AND ativo = 1 LIMIT 1',
+          {'email': email},
+        );
+        if (usuarioExistente.rows.isNotEmpty) {
+          return _json(409, {'erro': 'Este e-mail já está cadastrado.'});
+        }
+
+        final verificacoes = await connection.execute(
+          '''SELECT id_verificacao, nome
+             FROM cadastro_email_verificacao
+             WHERE email = :email
+               AND verificado_em IS NULL
+               AND senha_hash <> ''
+             ORDER BY id_verificacao DESC LIMIT 1''',
+          {'email': email},
+        );
+        if (verificacoes.rows.isEmpty) {
+          return _json(404, {
+            'erro': 'Nenhum cadastro pendente encontrado para este e-mail.',
+          });
+        }
+
+        final verificacao = verificacoes.rows.first.assoc();
+        final idVerificacao = verificacao['id_verificacao'];
+        final recente = await connection.execute(
+          '''SELECT id_verificacao
+             FROM cadastro_email_verificacao
+             WHERE id_verificacao = :id_verificacao
+               AND criado_em > DATE_SUB(NOW(), INTERVAL 30 SECOND)
+             LIMIT 1''',
+          {'id_verificacao': idVerificacao},
+        );
+        if (recente.rows.isNotEmpty) {
+          return _json(429, {
+            'erro': 'Aguarde 30 segundos antes de solicitar outro código.',
+          });
+        }
+
+        final token = _gerarToken();
+        await sendSignupVerificationEmail(
+          email,
+          verificacao['nome'] ?? 'Usuário',
+          token,
+        );
+        await connection.execute(
+          '''UPDATE cadastro_email_verificacao
+             SET token_hash = :token_hash,
+                 expira_em = DATE_ADD(NOW(), INTERVAL 15 MINUTE),
+                 tentativas = 0,
+                 criado_em = NOW()
+             WHERE id_verificacao = :id_verificacao
+               AND verificado_em IS NULL''',
+          {
+            'token_hash': _hashToken(token),
+            'id_verificacao': idVerificacao,
+          },
+        );
+
+        return _json(200, {
+          'mensagem': 'Um novo código foi enviado para seu e-mail.',
+        });
+      } catch (error, stackTrace) {
+        print('Erro ao reenviar código de cadastro: $error');
+        print(stackTrace);
+        return _json(502, {
+          'erro':
+              'Não foi possível reenviar o código. Confira as configurações SMTP e tente novamente.',
+        });
+      }
+    })
     ..post('/api/recuperacao/solicitar', (Request request) async {
       final dados = await _lerJson(request);
       final email = (dados?['email'] as String? ?? '').trim().toLowerCase();
@@ -1079,8 +1160,9 @@ Future<void> main() async {
         {'email': email},
       );
       if (usuarios.rows.isEmpty)
-        return _json(
-            200, {'mensagem': 'Se o e-mail existir, um token será enviado.'});
+        return _json(404, {
+          'erro': 'Não existe uma conta cadastrada com este e-mail.',
+        });
 
       final linhaUsuario = usuarios.rows.first.assoc();
       final idUsuario = int.parse(linhaUsuario['id_usuario']!);
