@@ -125,6 +125,7 @@ class _NotificacoesPage extends State<NotificacoesPage> {
     required String avatarUrl,
     required String mensagem,
     required bool lida,
+    required IconData tipoIcone,
     Widget? acoes,
     Widget? trailing,
     VoidCallback? aoTocar,
@@ -169,13 +170,26 @@ class _NotificacoesPage extends State<NotificacoesPage> {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Text(
-                      mensagem,
-                      style: TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 13,
-                        fontWeight: lida ? FontWeight.normal : FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            mensagem,
+                            style: TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontSize: 13,
+                              fontWeight:
+                                  lida ? FontWeight.normal : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          tipoIcone,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ],
                     ),
                     if (acoes != null) ...[
                       const SizedBox(height: 8),
@@ -247,6 +261,7 @@ class _NotificacoesPage extends State<NotificacoesPage> {
         avatarUrl: aviso['avatarUrl']?.toString() ?? '',
         mensagem: aviso['message']?.toString() ?? '',
         lida: lido,
+        tipoIcone: Icons.people_alt_outlined,
         aoTocarNome: () => abrirPerfilUsuario(
           context,
           username: username,
@@ -302,6 +317,7 @@ class _NotificacoesPage extends State<NotificacoesPage> {
         avatarUrl: aviso['avatarUrl']?.toString() ?? '',
         mensagem: aviso['message']?.toString() ?? 'curtiu sua publicação.',
         lida: lido,
+        tipoIcone: Icons.favorite_border,
         aoTocarNome: () => abrirPerfilUsuario(
           context,
           username: aviso['username']?.toString() ?? '',
