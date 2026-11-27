@@ -8,7 +8,7 @@ SnapLock é uma rede social móvel e desktop para compartilhar fotos, acompanhar
 - Login, recuperação e alteração de senha
 - Alteração de e-mail com código de confirmação
 - Feed de publicações e envio de fotos
-- Curtidas, notificações e denúncias
+- Curtidas, notificações em ordem da mais recente à mais antiga e denúncias
 - Pesquisa de usuários e solicitações de amizade
 - Perfil pessoal e perfil de amigos
 - Galeria em grade, proporções originais e visualização ampliada
@@ -140,7 +140,7 @@ Os tokens são mantidos em memória pelo processo da API. Reiniciar o servidor i
 | E-mail do perfil | `POST /api/profile/email/request`, `POST /api/profile/email/confirm` |
 | Feed e fotos | `GET /api/feed`, `GET /api/fotos/minhas`, `POST /api/fotos`, `DELETE /api/fotos/<id>`, `PUT /api/posts/<id>` |
 | Interações | `POST/DELETE /api/posts/<id>/reactions`, `POST /api/posts/<id>/report` |
-| Amizades | `GET /api/friends`, `GET /api/friends/search?q=<termo>`, `POST /api/friends/request`, `POST /api/friends/accept`, `POST /api/friends/decline`, `DELETE /api/friends/<id>` |
+| Amizades | `GET /api/friends`, `GET /api/friends/search?q=<termo>`, `POST /api/friends/request`, `DELETE /api/friends/request/<id>`, `POST /api/friends/accept`, `POST /api/friends/decline`, `DELETE /api/friends/<id>` |
 | Notificações | `GET /api/friends/pending`, `GET /api/friends/accepted-notifications`, `GET /api/notifications/likes` |
 | Dumps | `GET /api/dumps/settings`, `GET /api/dumps/friends`, `PUT /api/dumps/<ano>/<mes>`, `POST /api/dumps/<ano>/<mes>/cover` |
 | Galeria de amigo | `GET /api/friends/<id>/fotos` |
