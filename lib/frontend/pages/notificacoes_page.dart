@@ -322,6 +322,96 @@ class _NotificacoesPage extends State<NotificacoesPage> {
     );
   }
 
+  Widget _construirSolicitacao(Map<String, dynamic> solicitacao) {
+    final username = solicitacao['username']?.toString() ?? '';
+    final avatarUrl = solicitacao['avatarUrl']?.toString() ?? '';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          AvatarSquareWidget(
+            imageUrl: avatarUrl,
+            size: 33,
+            onTap: () => mostrarImagemPerfilMaximizada(
+              context,
+              imageUrl: avatarUrl,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InkWell(
+                      onTap: () => abrirPerfilUsuario(
+                        context,
+                        username: username,
+                        userId: solicitacao['requesterId']?.toString(),
+                        avatarUrl: avatarUrl,
+                      ),
+                      child: Text(
+                        '@$username quer ser seu amigo(a).',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        BotoesWidget(
+                          texto: 'Aceitar',
+                          compacto: true,
+                          aoTocar: () => responderSolicitacao(
+                            solicitacao,
+                            aceitar: true,
+                          ),
+                        ),
+                        BotoesWidget(
+                          texto: 'Recusar',
+                          compacto: true,
+                          aoTocar: () => responderSolicitacao(
+                            solicitacao,
+                            aceitar: false,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Excluir solicitação',
+            onPressed: () => responderSolicitacao(
+              solicitacao,
+              aceitar: false,
+            ),
+            icon: const Icon(Icons.close, size: 16),
+            color: Colors.black54,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _fundoDescarte() {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
@@ -343,57 +433,55 @@ class _NotificacoesPage extends State<NotificacoesPage> {
     return DateTime.tryParse(isoString)?.toLocal();
   }
 
-  /// Converte a data do item em um rótulo de agrupamento por dia/período
-  String obterCategoriaData(dynamic valor) {
-    final data = parseDataBackend(valor);
-    if (data == null) return 'Mais antigas';
+  List<_NotificacaoOrdenada> _notificacoesEmOrdemCronologica() {
+    final notificacoes = <_NotificacaoOrdenada>[];
+    var posicao = 0;
 
-    final agora = DateTime.now();
-    final hoje = DateTime(agora.year, agora.month, agora.day);
-    final dataSemHora = DateTime(data.year, data.month, data.day);
-
-    final diferencaDias = hoje.difference(dataSemHora).inDays;
-
-    if (diferencaDias <= 0) {
-      return 'Hoje';
-    } else if (diferencaDias == 1) {
-      return 'Ontem';
-    } else if (diferencaDias < 7) {
-      return 'Essa semana';
-    } else {
-      return 'Mais antigas';
-    }
-  }
-
-  /// Agrupa as notificações em um Map separado por Categoria ("Hoje", "Ontem", etc.)
-  Map<String, List<Map<String, dynamic>>> agruparNotificacoes() {
-    final Map<String, List<Map<String, dynamic>>> grupos = {};
-
-    for (var item in solicitacoes) {
-      final dataSolicitacao =
-          item['dataSolicitacao'] ?? item['data_solicitacao'];
-      final categoria = obterCategoriaData(dataSolicitacao);
-      if (!grupos.containsKey(categoria)) {
-        grupos[categoria] = [];
+    void adicionar(
+      List<Map<String, dynamic>> itens,
+      _TipoNotificacao tipo,
+      String campoData,
+    ) {
+      for (final item in itens) {
+        notificacoes.add(
+          _NotificacaoOrdenada(
+            item: item,
+            tipo: tipo,
+            data: parseDataBackend(
+              item[campoData] ??
+                  (campoData == 'dataSolicitacao'
+                      ? item['data_solicitacao']
+                      : null),
+            ),
+            posicao: posicao++,
+          ),
+        );
       }
-      grupos[categoria]!.add(item);
     }
 
-    return grupos;
+    adicionar(solicitacoes, _TipoNotificacao.solicitacao, 'dataSolicitacao');
+    adicionar(avisosAceite, _TipoNotificacao.aceite, 'createdAt');
+    adicionar(avisosCurtidas, _TipoNotificacao.curtida, 'createdAt');
+    notificacoes.sort((a, b) {
+      if (a.data == null) {
+        return b.data == null ? a.posicao.compareTo(b.posicao) : 1;
+      }
+      if (b.data == null) return -1;
+
+      final porData = b.data!.compareTo(a.data!);
+      return porData != 0 ? porData : a.posicao.compareTo(b.posicao);
+    });
+    return notificacoes;
   }
 
   @override
   Widget build(BuildContext context) {
+    final notificacoesOrdenadas = _notificacoesEmOrdemCronologica();
     final quantidadeNotificacoes =
         solicitacoes.where((item) => item['read'] != true).length +
             avisosAceite.where((item) => item['read'] != true).length +
             avisosCurtidas.where((item) => item['read'] != true).length;
-    final notificacoesAgrupadas = agruparNotificacoes();
-    final temConteudo = solicitacoes.isNotEmpty ||
-        avisosAceite.isNotEmpty ||
-        avisosCurtidas.isNotEmpty;
-    final secoesFixas =
-        (avisosAceite.isEmpty ? 0 : 1) + (avisosCurtidas.isEmpty ? 0 : 1);
+    final temConteudo = notificacoesOrdenadas.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -457,197 +545,39 @@ class _NotificacoesPage extends State<NotificacoesPage> {
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          itemCount:
-                              notificacoesAgrupadas.keys.length + secoesFixas,
-                          itemBuilder: (context, indexGrupo) {
-                            if (avisosAceite.isNotEmpty && indexGrupo == 0) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: Text(
-                                      'Atualizações de amizade',
-                                      style: TextStyle(
-                                        color: Colors.grey[600],
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  ...avisosAceite.map(_construirAvisoAceite),
-                                ],
-                              );
+                          itemCount: notificacoesOrdenadas.length,
+                          itemBuilder: (context, index) {
+                            final notificacao = notificacoesOrdenadas[index];
+                            switch (notificacao.tipo) {
+                              case _TipoNotificacao.solicitacao:
+                                return _construirSolicitacao(notificacao.item);
+                              case _TipoNotificacao.aceite:
+                                return _construirAvisoAceite(notificacao.item);
+                              case _TipoNotificacao.curtida:
+                                return _construirAvisoCurtida(notificacao.item);
                             }
-
-                            final indiceCurtidas = avisosAceite.isEmpty ? 0 : 1;
-                            if (avisosCurtidas.isNotEmpty &&
-                                indexGrupo == indiceCurtidas) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: EdgeInsets.only(
-                                      top: avisosAceite.isEmpty ? 0 : 16,
-                                      bottom: 8,
-                                    ),
-                                    child: Text(
-                                      'Curtidas nas suas publicações',
-                                      style: TextStyle(
-                                        color: Colors.grey[600],
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  ...avisosCurtidas.map(_construirAvisoCurtida),
-                                ],
-                              );
-                            }
-
-                            final indiceSolicitacao = indexGrupo - secoesFixas;
-                            final categoria = notificacoesAgrupadas.keys
-                                .elementAt(indiceSolicitacao);
-                            final itensDoGrupo =
-                                notificacoesAgrupadas[categoria]!;
-
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    top: indexGrupo == 0 ? 0 : 16,
-                                    bottom: 8,
-                                  ),
-                                  child: Text(
-                                    categoria,
-                                    style: TextStyle(
-                                      color: Colors.grey[600],
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                ...itensDoGrupo.map((solicitacao) {
-                                  final username =
-                                      solicitacao['username']?.toString() ?? '';
-                                  final avatarUrl =
-                                      solicitacao['avatarUrl']?.toString() ??
-                                          '';
-
-                                  return Padding(
-                                    padding:
-                                        const EdgeInsets.symmetric(vertical: 6),
-                                    child: Row(
-                                      children: [
-                                        AvatarSquareWidget(
-                                          imageUrl: avatarUrl,
-                                          size: 33,
-                                          onTap: () =>
-                                              mostrarImagemPerfilMaximizada(
-                                            context,
-                                            imageUrl: avatarUrl,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Align(
-                                            alignment: Alignment.centerLeft,
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 12,
-                                                vertical: 8,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: AppTheme.surfaceLight,
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  InkWell(
-                                                    onTap: () =>
-                                                        abrirPerfilUsuario(
-                                                      context,
-                                                      username: username,
-                                                      userId: solicitacao[
-                                                              'requesterId']
-                                                          ?.toString(),
-                                                      avatarUrl: avatarUrl,
-                                                    ),
-                                                    child: Text(
-                                                      '@$username quer ser seu amigo(a).',
-                                                      style: TextStyle(
-                                                        color: Theme.of(context)
-                                                            .colorScheme
-                                                            .onSurface,
-                                                        fontSize: 14,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 8),
-                                                  Wrap(
-                                                    spacing: 4,
-                                                    children: [
-                                                      BotoesWidget(
-                                                        texto: 'Aceitar',
-                                                        compacto: true,
-                                                        aoTocar: () =>
-                                                            responderSolicitacao(
-                                                          solicitacao,
-                                                          aceitar: true,
-                                                        ),
-                                                      ),
-                                                      BotoesWidget(
-                                                        texto: 'Recusar',
-                                                        compacto: true,
-                                                        aoTocar: () =>
-                                                            responderSolicitacao(
-                                                          solicitacao,
-                                                          aceitar: false,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Excluir solicitação',
-                                          onPressed: () => responderSolicitacao(
-                                            solicitacao,
-                                            aceitar: false,
-                                          ),
-                                          icon: const Icon(
-                                            Icons.close,
-                                            size: 16,
-                                          ),
-                                          color: Colors.black54,
-                                          padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(
-                                            minWidth: 36,
-                                            minHeight: 36,
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }),
-                              ],
-                            );
                           },
                         ),
         ),
       ],
     );
   }
+}
+
+enum _TipoNotificacao { solicitacao, aceite, curtida }
+
+class _NotificacaoOrdenada {
+  const _NotificacaoOrdenada({
+    required this.item,
+    required this.tipo,
+    required this.data,
+    required this.posicao,
+  });
+
+  final Map<String, dynamic> item;
+  final _TipoNotificacao tipo;
+  final DateTime? data;
+  final int posicao;
 }
 
 class _GriloPulando extends StatefulWidget {

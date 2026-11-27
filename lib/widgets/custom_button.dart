@@ -67,12 +67,17 @@ class CustomButton extends StatelessWidget {
                         size: 20),
                     const SizedBox(width: 8),
                   ],
-                  Text(
-                    text,
-                    style: GoogleFonts.poppins(
-                      color: isOutlined ? buttonColor : Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        text,
+                        style: GoogleFonts.poppins(
+                          color: isOutlined ? buttonColor : Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
                 ],

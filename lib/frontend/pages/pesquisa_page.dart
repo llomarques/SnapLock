@@ -25,6 +25,7 @@ class _PesquisaPage extends State<PesquisaPage> {
   bool iniciouBusca = false;
   String? erro;
   final Map<String, String> statusAmizade = {};
+  final Set<String> solicitacoesEnviadas = {};
   final Set<String> enviandoSolicitacoes = {};
 
   void aoAlterarBusca(String valor) {
@@ -72,14 +73,35 @@ class _PesquisaPage extends State<PesquisaPage> {
     }
   }
 
-  Future<void> enviarSolicitacao(UserModel usuario) async {
+  Future<void> alternarSolicitacao(UserModel usuario) async {
     if (enviandoSolicitacoes.contains(usuario.id)) return;
+
+    final status = statusAmizade[usuario.id] ?? usuario.friendshipStatus;
+    final solicitacaoEnviada = status == 'pendente' &&
+        (solicitacoesEnviadas.contains(usuario.id) ||
+            usuario.friendshipRequestSentByMe);
+    if (!solicitacaoEnviada && (status == 'pendente' || status == 'aceito')) {
+      return;
+    }
 
     setState(() => enviandoSolicitacoes.add(usuario.id));
     try {
-      await ApiService.sendFriendRequest(usuario.id);
+      if (solicitacaoEnviada) {
+        await ApiService.cancelFriendRequest(usuario.id);
+      } else {
+        await ApiService.sendFriendRequest(usuario.id);
+      }
+
       if (mounted) {
-        setState(() => statusAmizade[usuario.id] = 'pendente');
+        setState(() {
+          if (solicitacaoEnviada) {
+            statusAmizade[usuario.id] = '';
+            solicitacoesEnviadas.remove(usuario.id);
+          } else {
+            statusAmizade[usuario.id] = 'pendente';
+            solicitacoesEnviadas.add(usuario.id);
+          }
+        });
       }
     } catch (error) {
       if (mounted) {
@@ -114,17 +136,32 @@ class _PesquisaPage extends State<PesquisaPage> {
       itemBuilder: (context, index) {
         final usuario = usuarios[index];
         final status = statusAmizade[usuario.id] ?? usuario.friendshipStatus;
+        final solicitacaoEnviada = status == 'pendente' &&
+            (solicitacoesEnviadas.contains(usuario.id) ||
+                usuario.friendshipRequestSentByMe);
         final enviando = enviandoSolicitacoes.contains(usuario.id);
         return ListTile(
           dense: true,
           visualDensity: const VisualDensity(vertical: -2),
           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => PerfilAmigoPage(amigo: usuario),
-            ),
-          ),
+          onTap: () {
+            if (status != 'aceito') {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Vocês não são amigos, peça uma solicitação',
+                  ),
+                ),
+              );
+              return;
+            }
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => PerfilAmigoPage(amigo: usuario),
+              ),
+            );
+          },
           leading: AvatarSquareWidget(
             imageUrl: usuario.avatarUrl,
             size: 33,
@@ -145,13 +182,17 @@ class _PesquisaPage extends State<PesquisaPage> {
                 ? 'Enviando...'
                 : status == 'aceito'
                     ? 'Amigos'
-                    : status == 'pendente'
-                        ? 'Pendente'
-                        : 'Fazer amizade',
+                    : solicitacaoEnviada
+                        ? 'Cancelar solicitação'
+                        : status == 'pendente'
+                            ? 'Solicitação recebida'
+                            : 'Fazer amizade',
             compacto: true,
-            aoTocar: status.isNotEmpty || enviando
+            aoTocar: enviando ||
+                    status == 'aceito' ||
+                    (status == 'pendente' && !solicitacaoEnviada)
                 ? () {}
-                : () => enviarSolicitacao(usuario),
+                : () => alternarSolicitacao(usuario),
           ),
         );
       },

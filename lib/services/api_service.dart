@@ -617,6 +617,18 @@ class ApiService {
     }
   }
 
+  static Future<void> cancelFriendRequest(String friendId) async {
+    final response = await http.delete(
+      Uri.parse('${ApiConfig.baseUrl}/friends/request/$friendId'),
+      headers: _friendHeaders,
+    );
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(data['message'] ?? 'Erro ao cancelar solicitação.');
+    }
+  }
+
   static Future<void> acceptFriendRequest(String requestId) async {
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/friends/accept'),

@@ -451,6 +451,7 @@ Future<void> main() async {
       final resultados = await connection.execute(
         '''SELECT u.id_usuario, u.nome, u.username,
             u.biografia, u.foto_perfil, u.ativo, a.status AS amizade_status,
+            a.id_usuario_1 AS amizade_origem,
             (SELECT COUNT(*) FROM amizade a2
              JOIN usuario amigo ON amigo.id_usuario = CASE
                WHEN a2.id_usuario_1 = u.id_usuario THEN a2.id_usuario_2
@@ -483,6 +484,9 @@ Future<void> main() async {
           'avatarUrl': usuario['foto_perfil'] ?? '',
           'isActive': usuario['ativo'] == '1',
           'friendshipStatus': usuario['amizade_status'] ?? '',
+          'friendshipRequestSentByMe':
+              usuario['amizade_status'] == 'pendente' &&
+                  usuario['amizade_origem'] == idUsuario.toString(),
           'friendsCount': usuario['friends_count'] ?? '0',
         };
       }).toList();
@@ -544,6 +548,29 @@ Future<void> main() async {
         'status': 'pendente',
         'requestId': insercao.lastInsertID.toString(),
       });
+    })
+    ..delete('/api/friends/request/<friendId>',
+        (Request request, String friendId) async {
+      final idUsuario = _idUsuarioAutenticado(request, sessoes);
+      if (idUsuario == null) return _json(401, {'message': 'Sessão inválida.'});
+
+      final idAmigo = int.tryParse(friendId);
+      if (idAmigo == null || idAmigo == idUsuario) {
+        return _json(422, {'message': 'Usuário inválido.'});
+      }
+
+      final removida = await connection.execute(
+        '''DELETE FROM amizade
+           WHERE id_usuario_1 = :id_usuario
+             AND id_usuario_2 = :id_amigo
+             AND status = 'pendente' ''',
+        {'id_usuario': idUsuario, 'id_amigo': idAmigo},
+      );
+      if (removida.affectedRows == 0) {
+        return _json(404, {'message': 'Solicitação enviada não encontrada.'});
+      }
+
+      return _json(200, {'success': true});
     })
     ..get('/api/friends/pending', (Request request) async {
       final idUsuario = _idUsuarioAutenticado(request, sessoes);

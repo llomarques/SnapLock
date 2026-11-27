@@ -52,8 +52,16 @@ Future<void> abrirPerfilUsuario(
           break;
         }
       }
-      usuario ??= encontrados.isNotEmpty ? encontrados.first : null;
-    } catch (_) {}
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+      return;
+    }
   }
 
   usuario ??= UserModel(
@@ -64,6 +72,43 @@ Future<void> abrirPerfilUsuario(
     birthdate: '',
     avatarUrl: avatarUrl ?? '',
   );
+
+  if (usuario.friendshipStatus != 'aceito') {
+    try {
+      final amigos = await ApiService.getFriends();
+      final ehAmigo = amigos.any((amigo) =>
+          (normalizedUserId.isNotEmpty && amigo.id == normalizedUserId) ||
+          (normalizedUsername.isNotEmpty &&
+              amigo.username.toLowerCase() ==
+                  normalizedUsername.toLowerCase()));
+      if (!ehAmigo) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Vocês não são amigos, peça uma solicitação'),
+            ),
+          );
+        }
+        return;
+      }
+      usuario = amigos.firstWhere(
+        (amigo) =>
+            (normalizedUserId.isNotEmpty && amigo.id == normalizedUserId) ||
+            (normalizedUsername.isNotEmpty &&
+                amigo.username.toLowerCase() ==
+                    normalizedUsername.toLowerCase()),
+      );
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+      return;
+    }
+  }
 
   if (!context.mounted) return;
   await Navigator.push(

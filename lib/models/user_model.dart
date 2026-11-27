@@ -8,6 +8,7 @@ class UserModel {
   final String gender;
   final String avatarUrl;
   final String friendshipStatus;
+  final bool friendshipRequestSentByMe;
   final bool isActive;
   final int friendsCount;
 
@@ -21,6 +22,7 @@ class UserModel {
     this.gender = '',
     this.avatarUrl = '',
     this.friendshipStatus = '',
+    this.friendshipRequestSentByMe = false,
     this.isActive = true,
     this.friendsCount = 0,
   });
@@ -36,6 +38,8 @@ class UserModel {
       gender: (json['gender'] as String?) ?? '',
       avatarUrl: (json['avatarUrl'] as String?) ?? (json['avatar_url'] as String?) ?? '',
       friendshipStatus: (json['friendshipStatus'] as String?) ?? '',
+      friendshipRequestSentByMe:
+          (json['friendshipRequestSentByMe'] as bool?) ?? false,
       isActive: (json['isActive'] as bool?) ?? true,
       friendsCount: int.tryParse(json['friendsCount']?.toString() ?? '') ?? 0,
     );
@@ -52,6 +56,7 @@ class UserModel {
       'gender': gender,
       'avatarUrl': avatarUrl,
       'friendshipStatus': friendshipStatus,
+      'friendshipRequestSentByMe': friendshipRequestSentByMe,
       'isActive': isActive,
       'friendsCount': friendsCount,
     };

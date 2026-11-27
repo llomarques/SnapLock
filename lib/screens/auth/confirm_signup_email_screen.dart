@@ -208,7 +208,7 @@ class _ConfirmSignupEmailScreenState extends State<ConfirmSignupEmailScreen> {
                     const SizedBox(height: 12),
                     CustomButton(
                       text: _resendCountdown > 0
-                          ? 'Reenviar código em $_resendCountdown s'
+                          ? 'Aguarde ${_resendCountdown}s'
                           : 'Reenviar código',
                       isLoading: _isResending,
                       isEnabled: _resendCountdown == 0,
